@@ -1,24 +1,9 @@
-/** Calls every tool through a real MCP client. */
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, test } from "node:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { test } from "node:test";
+import { call } from "./client.ts";
 import { dir, fake, video } from "./fake.ts";
-
-const { server } = await import("../src/server.ts");
-const client = new Client({ name: "test", version: "1" });
-const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
-after(() => client.close());
-
-async function call(name: string, args: object = {}): Promise<any> {
-  const res: any = await client.callTool({ name, arguments: { ...args } });
-  const text = res.content[0].text;
-  if (res.isError) throw new Error(text);
-  return JSON.parse(text);
-}
 
 const ID = "abcdefghijk";
 

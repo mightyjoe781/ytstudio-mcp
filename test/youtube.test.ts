@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { dir, fake, video } from "./fake.ts";
 
 const yt = await import("../src/youtube.ts");
+const { addToPlaylist } = await import("../src/playlists.ts");
 
 test("a title change keeps every other snippet field and sends nothing else", () => {
   const { parts, body } = yt.buildUpdate(video(), { title: "GTA 6 - Part 1" });
@@ -90,7 +91,7 @@ test("addToPlaylist skips videos already there and reports partial failures", as
     }
     return { body: {} };
   };
-  const result = await yt.addToPlaylist("PL", ["new", "old", "bad", "new"]);
+  const result = await addToPlaylist("PL", ["new", "old", "bad", "new"]);
   assert.deepEqual(result.added, ["new"]);
   assert.deepEqual(result.already_in_playlist, ["old"]);
   assert.match(result.failed[0].error, /videoNotFound\): Video not found/);
