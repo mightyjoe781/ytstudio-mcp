@@ -46,13 +46,26 @@ In the [Google Cloud console](https://console.cloud.google.com):
 
 1. Create a project and enable **YouTube Data API v3**.
 2. Set up the **OAuth consent screen** with audience **External**.
-3. On the **Branding** page, fill in the two links Google requires. Your fork or this repo works:
-   - Home page: `https://github.com/mightyjoe781/ytstudio-mcp`
-   - Privacy policy: `https://github.com/mightyjoe781/ytstudio-mcp/blob/main/PRIVACY.md`
-   - Authorised domain: `github.com`. Leave the logo empty, since adding one can trigger verification.
-4. **Publish the app** so its status is **In production**. In "Testing", Google expires the login every 7 days.
-   You don't need to submit it for verification for personal use.
-5. Create an OAuth client of type **Desktop app** and download its JSON file.
+3. On the **Branding** page, fill in:
+
+   | Field | Value |
+   |---|---|
+   | App name | `ytstudio-mcp` |
+   | Support and developer email | Your own |
+   | Logo | Leave empty, since adding one can trigger verification |
+   | Home page | `https://github.com/mightyjoe781/ytstudio-mcp` |
+   | Privacy policy | `https://github.com/mightyjoe781/ytstudio-mcp/blob/main/PRIVACY.md` |
+   | Terms of Service | Leave empty |
+   | Authorised domain | `github.com` |
+
+4. On the **Audience** page, click **Publish app** and check that the status is **In production**.
+5. On the **Clients** page, create a client of type **Desktop app** and download its JSON file.
+
+> **Don't skip publishing.** It is what makes this a one-time login. While the app is in "Testing", Google expires the
+> login every 7 days and you have to log in again.
+
+**"Branding verification issues"?** Google may say the home page is not registered to you. Click **Cancel** and carry on.
+Verification is optional for personal use, and only the **In production** status matters.
 
 ### 2. Log in (once)
 
@@ -63,9 +76,13 @@ npm install
 npm run login -- ~/Downloads/client_secret_XXXX.json
 ```
 
-Pick the channel's account. Google warns that the app is unverified because it is your own: choose
-**Advanced**, then continue. The login is saved to `~/.config/ytstudio-mcp/token.json`, readable only by you.
-You can delete the downloaded JSON afterwards.
+1. Pick the account or channel you want to manage.
+2. Google warns that it hasn't verified the app. That is expected, because it is your own: choose **Advanced**, then
+   **Go to ytstudio-mcp (unsafe)**.
+3. Allow the YouTube permission. The terminal then shows `Logged in to "<your channel>"`.
+
+The login is saved to `~/.config/ytstudio-mcp/token.json`, readable only by you. You can delete the downloaded JSON
+afterwards. If you logged in while the app was still in "Testing", publish it and log in once more.
 
 ### 3. Add it to Claude Code
 
