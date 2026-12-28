@@ -71,6 +71,14 @@ claude mcp add ytstudio -s user -- node "$PWD/src/server.ts"
 
 Custom thumbnails need a phone-verified channel: <https://www.youtube.com/verify>.
 
+## Security
+
+- `~/.config/ytstudio-mcp/token.json` gives control of your YouTube channel, more than these tools use, because Google
+  has no narrower permission for editing videos. Never share or commit it. To cut off access, remove the app at
+  <https://myaccount.google.com/permissions>.
+- Keep Claude's permission prompts on for the tools that change things. Read-only tools are safe to always allow.
+- The server only talks to Google, and stream keys are never read or shown.
+
 ## Development
 
 ```bash
