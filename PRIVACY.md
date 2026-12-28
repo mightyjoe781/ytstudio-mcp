@@ -1,0 +1,39 @@
+# Privacy policy
+
+_Last updated: 28 December 2026_
+
+ytstudio-mcp is an open source tool that runs on your own computer. It lets an AI assistant such as Claude manage your
+YouTube channel when you ask it to. The developer runs no server and receives none of your data.
+
+## What it accesses
+
+With your permission, it uses the YouTube Data API to read and change your videos, live streams, thumbnails and
+playlists. It only does this when you or your assistant use one of its tools.
+
+## What it stores
+
+These stay on your computer, in `~/.config/ytstudio-mcp`:
+
+- your Google login token and OAuth client details
+- the description footer you save, if any
+
+It has no analytics, tracking or advertising.
+
+## Who receives data
+
+- **Google**, to carry out your requests.
+- **The AI assistant you connect it to**, which receives the results, such as video titles and descriptions. That
+  provider's own privacy policy applies.
+
+Nothing is sold or shared with anyone else.
+
+## Removing access
+
+Remove the app at <https://myaccount.google.com/permissions> and delete the `~/.config/ytstudio-mcp` folder.
+
+This tool uses YouTube API Services. See the [YouTube Terms of Service](https://www.youtube.com/t/terms) and the
+[Google Privacy Policy](https://policies.google.com/privacy).
+
+## Contact
+
+Open an issue at <https://github.com/mightyjoe781/ytstudio-mcp/issues>.

@@ -46,9 +46,13 @@ In the [Google Cloud console](https://console.cloud.google.com):
 
 1. Create a project and enable **YouTube Data API v3**.
 2. Set up the **OAuth consent screen** with audience **External**.
-3. **Publish the app** so its status is **In production**. In "Testing", Google expires the login every 7 days.
+3. On the **Branding** page, fill in the two links Google requires. Your fork or this repo works:
+   - Home page: `https://github.com/mightyjoe781/ytstudio-mcp`
+   - Privacy policy: `https://github.com/mightyjoe781/ytstudio-mcp/blob/main/PRIVACY.md`
+   - Authorised domain: `github.com`. Leave the logo empty, since adding one can trigger verification.
+4. **Publish the app** so its status is **In production**. In "Testing", Google expires the login every 7 days.
    You don't need to submit it for verification for personal use.
-4. Create an OAuth client of type **Desktop app** and download its JSON file.
+5. Create an OAuth client of type **Desktop app** and download its JSON file.
 
 ### 2. Log in (once)
 
