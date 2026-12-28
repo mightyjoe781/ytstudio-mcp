@@ -1,22 +1,40 @@
 # ytstudio-mcp
 
-A small MCP server for fixing YouTube videos and streams from Claude: titles, descriptions, tags, thumbnails and playlists.
+A small MCP server for managing YouTube videos and streams from Claude. It fixes titles, descriptions, tags,
+thumbnails and playlists, and schedules OBS streams with the right details from the start.
+
+## Features
 
 | Tool | What it does |
 |---|---|
 | `list_videos` | Live and upcoming streams, then recent uploads |
-| `get_video` | Current metadata of one video |
-| `update_video` | Title, description, tags (replace, add or remove), category |
+| `check_videos` | Finds recent videos with a generic title, missing tags, no playlist and similar problems |
+| `get_video` | Current details of one video |
+| `update_video` | Title, description, tags (replace, add or remove) and category |
 | `set_thumbnail` | Upload a local PNG or JPEG |
+| `description_footer` | Save links and hashtags to add to the end of descriptions |
 | `list_playlists` | Playlists and their ids |
+| `create_playlist` | Create a playlist, unless one with that title exists |
 | `add_to_playlist` | Add one or more videos, skipping duplicates |
+| `remove_from_playlist` | Take videos out of a playlist |
+| `schedule_stream` | Schedule a stream for OBS with title, tags, thumbnail and playlist set |
 
-**Defaults:** `update_video` also marks a video "not made for kids" and "no paid promotion" if those were never
-answered. If one is already set to "yes", it stays until you ask to change it.
+Things you can ask Claude:
 
-**Game title:** the YouTube API cannot set it. The tools return a `studio_url` so you can pick the game there.
+- "Check my last 10 streams and fix what's wrong"
+- "Change the title of my last stream to ... and add these tags"
+- "Schedule a GTA 6 stream for tomorrow at 7pm with this thumbnail"
 
-**Undo:** `update_video` returns the previous values of whatever it changed.
+## Good to know
+
+- **Defaults:** videos are marked "not made for kids" and "no paid promotion" when edited, if those were never
+  answered. An existing "yes" stays until you ask to change it.
+- **Undo:** `update_video` returns the previous values of whatever it changed.
+- **Footer:** added to every new description. After you change it, a video's old footer is replaced the next time
+  its description is edited.
+- **Scheduled streams:** the stream goes live when OBS starts sending with the connected stream key. It ends about a
+  minute after OBS stops, including after a long connection drop.
+- **Game title:** the YouTube API cannot set it. The tools return a `studio_url` so you can pick the game there.
 
 ## Setup
 
@@ -35,6 +53,8 @@ In the [Google Cloud console](https://console.cloud.google.com):
 ### 2. Log in (once)
 
 ```bash
+git clone git@github.com:mightyjoe781/ytstudio-mcp.git
+cd ytstudio-mcp
 npm install
 npm run login -- ~/Downloads/client_secret_XXXX.json
 ```
