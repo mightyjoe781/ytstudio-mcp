@@ -216,7 +216,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "login",
+  "youtube_login",
   {
     description:
       "Log in to YouTube, or switch channel, by opening Google's login page in the user's browser. Only use it when " +
@@ -227,9 +227,9 @@ server.registerTool(
   async () => reply(await loginFromChat()),
 );
 
-// Shows up as a slash command in Claude Code.
-server.registerPrompt("login", { description: "Log in to YouTube or switch channel" }, () => ({
-  messages: [{ role: "user", content: { type: "text", text: "Use the ytstudio login tool to log me in to YouTube." } }],
+// Shows up as a slash command in Claude Code, so the name must not look like its own /login.
+server.registerPrompt("youtube_login", { description: "Log in to YouTube or switch channel" }, () => ({
+  messages: [{ role: "user", content: { type: "text", text: "Use the youtube_login tool to log me in to YouTube." } }],
 }));
 
 if (import.meta.main) await server.connect(new StdioServerTransport());

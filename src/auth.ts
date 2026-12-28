@@ -6,7 +6,7 @@ import { join } from "node:path";
 export const CONFIG_DIR = process.env.YTSTUDIO_CONFIG_DIR || join(homedir(), ".config", "ytstudio-mcp");
 export const TOKEN_FILE = join(CONFIG_DIR, "token.json");
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const LOGIN_HINT = "Use the login tool, or ask the user to run `npm run login` in the ytstudio-mcp folder.";
+const LOGIN_HINT = "Use the youtube_login tool, or ask the user to run `npm run login` in the ytstudio-mcp folder.";
 
 export interface StoredLogin {
   client_id: string;

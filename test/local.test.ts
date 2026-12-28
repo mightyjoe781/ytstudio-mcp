@@ -116,3 +116,10 @@ test("the client file is only needed for the first login", async () => {
   );
   assert.equal((await findClient(undefined, downloads)).client_id, "downloaded");
 });
+
+test("the login tool and slash command are named youtube_login", async () => {
+  const { client } = await import("./client.ts");
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  assert.ok(names.includes("youtube_login") && !names.includes("login"));
+  assert.deepEqual((await client.listPrompts()).prompts.map((prompt) => prompt.name), ["youtube_login"]);
+});

@@ -19,7 +19,7 @@ thumbnails and playlists, and schedules OBS streams with the right details from 
 | `add_to_playlist` | Add one or more videos, skipping duplicates |
 | `remove_from_playlist` | Take videos out of a playlist |
 | `schedule_stream` | Schedule a stream for OBS with title, tags, thumbnail and playlist set |
-| `login` | Log in again or switch channel from the chat |
+| `youtube_login` | Log in again or switch channel from the chat |
 
 Things you can ask Claude:
 

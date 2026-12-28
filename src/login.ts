@@ -1,4 +1,4 @@
-/** Browser login, from the terminal (npm run login [-- client_secret.json]) or the login tool. */
+/** Browser login, from the terminal (npm run login [-- client_secret.json]) or the youtube_login tool. */
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -172,7 +172,7 @@ export async function loginFromChat(waitMs = CHAT_WAIT_MS) {
     logged_in: false,
     note:
       "A Google login page is open in the user's browser. Ask them to finish it within 5 minutes. Google will warn " +
-      "that the app is unverified: Advanced, then Go to ytstudio-mcp. Then carry on; do not call login again.",
+      "that the app is unverified: Advanced, then Go to ytstudio-mcp. Then carry on; do not call youtube_login again.",
   };
 }
 

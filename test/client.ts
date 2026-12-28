@@ -5,7 +5,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import "./fake.ts";
 
 const { server } = await import("../src/server.ts");
-const client = new Client({ name: "test", version: "1" });
+export const client = new Client({ name: "test", version: "1" });
 const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
 await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
 after(() => client.close());
