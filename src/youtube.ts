@@ -1,10 +1,11 @@
 import { readFile, stat } from "node:fs/promises";
 import { getAccessToken } from "./auth.ts";
+import { applyFooter, readFooter } from "./footer.ts";
 
 const API = "https://www.googleapis.com/youtube/v3/";
 const UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/";
 const MAX_THUMBNAIL_BYTES = 50 * 1024 * 1024;
-const VIDEO_PARTS = "snippet,status,paidProductPlacementDetails";
+export const VIDEO_PARTS = "snippet,status,paidProductPlacementDetails";
 
 type Params = Record<string, string>;
 
@@ -32,9 +33,9 @@ async function request(url: string, params: Params, init: RequestInit = {}): Pro
   return body;
 }
 
-const get = (path: string, params: Params) => request(API + path, params);
+export const get = (path: string, params: Params) => request(API + path, params);
 
-const send = (method: "POST" | "PUT", path: string, params: Params, body: unknown) =>
+export const send = (method: "POST" | "PUT" | "DELETE", path: string, params: Params, body?: unknown) =>
   request(API + path, params, {
     method,
     headers: { "content-type": "application/json" },
@@ -52,6 +53,8 @@ export interface VideoChanges {
   category_id?: string;
   made_for_kids?: boolean;
   paid_promotion?: boolean;
+  /** Add the saved footer. On by default when the description changes. */
+  footer?: boolean;
 }
 
 export function describeVideo(video: any) {
@@ -88,6 +91,18 @@ function editTags(current: string[], changes: VideoChanges): string[] {
     });
 }
 
+/** Check text against YouTube's limits before sending anything. */
+export function checkLimits({ title, description, tags }: Pick<VideoChanges, "title" | "description" | "tags">): void {
+  if (title !== undefined) {
+    if (!title.trim()) throw new Error("title cannot be empty.");
+    checkText("title", title.trim(), 100);
+  }
+  if (description !== undefined) checkText("description", description, 5000);
+  if (tags && tagLength(tags) > 500) {
+    throw new Error(`tags add up to ${tagLength(tags)} characters; YouTube allows 500. Remove some.`);
+  }
+}
+
 function checkText(name: string, value: string, max: number): void {
   const length = [...value].length;
   if (length > max) throw new Error(`${name} is ${length} characters; YouTube allows ${max}.`);
@@ -116,14 +131,8 @@ export function buildUpdate(current: any, changes: VideoChanges, now = Date.now(
       defaultLanguage: snippet.defaultLanguage,
       defaultAudioLanguage: snippet.defaultAudioLanguage,
     };
-    if (changes.title !== undefined) {
-      if (!next.title) throw new Error("title cannot be empty.");
-      checkText("title", next.title, 100);
-    }
-    if (changes.description !== undefined) checkText("description", next.description, 5000);
-    if (editsTags && tagLength(next.tags) > 500) {
-      throw new Error(`tags add up to ${tagLength(next.tags)} characters; YouTube allows 500. Remove some.`);
-    }
+    // Only what is being edited: an untouched field is already accepted by YouTube.
+    checkLimits({ title: changes.title, description: changes.description, tags: editsTags ? next.tags : undefined });
     parts.push("snippet");
     body.snippet = next;
   }
@@ -163,6 +172,10 @@ export const getVideo = async (videoId: string) => describeVideo(await fetchVide
 
 export async function updateVideo(videoId: string, changes: VideoChanges) {
   const current = await fetchVideo(videoId);
+  const description = changes.description ?? (changes.footer ? (current.snippet.description ?? "") : undefined);
+  if (description !== undefined && changes.footer !== false) {
+    changes = { ...changes, description: applyFooter(description, await readFooter()) };
+  }
   const { parts, body } = buildUpdate(current, changes);
   const before = describeVideo(current);
   if (parts.length === 0) return { updated: false, note: "Nothing to change.", video: before };
@@ -192,6 +205,14 @@ async function listStreams(broadcastStatus: "active" | "upcoming"): Promise<any[
   }
 }
 
+export interface ListedVideo {
+  id: string;
+  title: string;
+  state: "live" | "upcoming" | "uploaded";
+  privacy?: string;
+  date?: string;
+}
+
 export async function listVideos(limit: number) {
   const [live, upcoming, channels] = await Promise.all([
     listStreams("active"),
@@ -210,8 +231,8 @@ export async function listVideos(limit: number) {
     throw err;
   });
 
-  const videos = new Map<string, object>();
-  const add = (id: string, item: any, state: string, date?: string) => {
+  const videos = new Map<string, ListedVideo>();
+  const add = (id: string, item: any, state: ListedVideo["state"], date?: string) => {
     if (videos.has(id)) return;
     videos.set(id, { id, title: item.snippet.title, state, privacy: item.status?.privacyStatus, date });
   };
@@ -231,67 +252,22 @@ export function imageType(bytes: Uint8Array): "image/png" | "image/jpeg" | undef
   return undefined;
 }
 
-export async function setThumbnail(videoId: string, imagePath: string) {
+export async function readThumbnail(imagePath: string) {
   const info = await stat(imagePath).catch(() => undefined);
   if (!info?.isFile()) throw new Error(`No image file at ${imagePath}`);
   if (info.size > MAX_THUMBNAIL_BYTES) throw new Error("The image is over YouTube's 50 MB limit.");
   const image = await readFile(imagePath);
   const type = imageType(image);
   if (!type) throw new Error("The thumbnail must be a real PNG or JPEG file. Convert it first.");
+  return { image, type };
+}
 
+export async function setThumbnail(videoId: string, imagePath: string) {
+  const { image, type } = await readThumbnail(imagePath);
   await request(
     `${UPLOAD_API}thumbnails/set`,
     { videoId, uploadType: "media" },
     { method: "POST", headers: { "content-type": type }, body: image },
   );
   return { updated: true, video_id: videoId, studio_url: `https://studio.youtube.com/video/${videoId}/edit` };
-}
-
-// ---------- playlists ----------
-
-export async function listPlaylists() {
-  const playlists: object[] = [];
-  let pageToken = "";
-  do {
-    const page = await get("playlists", {
-      part: "snippet,status,contentDetails",
-      mine: "true",
-      maxResults: "50",
-      ...(pageToken && { pageToken }),
-    });
-    for (const item of page.items ?? []) {
-      playlists.push({
-        id: item.id,
-        title: item.snippet.title,
-        privacy: item.status.privacyStatus,
-        videos: item.contentDetails.itemCount,
-      });
-    }
-    pageToken = page.nextPageToken ?? "";
-  } while (pageToken);
-  return { playlists };
-}
-
-export async function addToPlaylist(playlistId: string, videoIds: string[]) {
-  const added: string[] = [];
-  const already_in_playlist: string[] = [];
-  const failed: { video_id: string; error: string }[] = [];
-  // One at a time: this keeps the order, and parallel inserts into one playlist can conflict.
-  for (const videoId of new Set(videoIds)) {
-    try {
-      const existing = await get("playlistItems", { part: "id", playlistId, videoId });
-      if (existing.items?.length) {
-        already_in_playlist.push(videoId);
-        continue;
-      }
-      await send("POST", "playlistItems", { part: "snippet" }, {
-        snippet: { playlistId, resourceId: { kind: "youtube#video", videoId } },
-      });
-      added.push(videoId);
-    } catch (err) {
-      failed.push({ video_id: videoId, error: (err as Error).message });
-    }
-  }
-  if (failed.length && !added.length && !already_in_playlist.length) throw new Error(failed[0].error);
-  return { added, already_in_playlist, failed };
 }

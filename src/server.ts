@@ -2,6 +2,10 @@ import { isAbsolute } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { checkVideos } from "./check.ts";
+import { readFooter, saveFooter } from "./footer.ts";
+import * as playlists from "./playlists.ts";
+import { scheduleStream } from "./schedule.ts";
 import * as youtube from "./youtube.ts";
 
 export const server = new McpServer(
@@ -24,6 +28,10 @@ const videoId = z
 
 const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 
+const categoryId = z.string().regex(/^\d+$/).describe("YouTube category id. Gaming is 20");
+const imagePath = z.string().refine(isAbsolute, "Must be an absolute path").describe("Absolute path to a PNG or JPEG");
+const privacy = z.enum(["public", "unlisted", "private"]);
+
 server.registerTool(
   "list_videos",
   {
@@ -32,6 +40,18 @@ server.registerTool(
     annotations: READ,
   },
   async ({ limit }) => reply(await youtube.listVideos(limit)),
+);
+
+server.registerTool(
+  "check_videos",
+  {
+    description:
+      "Find recent videos and streams that need fixing: generic title, empty description, no tags, thumbnail or " +
+      "playlist, old footer, or made-for-kids and paid-promotion problems. Changes nothing.",
+    inputSchema: { limit: z.number().int().min(1).max(50).default(10).describe("How many recent uploads to check") },
+    annotations: READ,
+  },
+  async ({ limit }) => reply(await checkVideos(limit)),
 );
 
 server.registerTool(
@@ -58,9 +78,16 @@ server.registerTool(
       tags: z.array(z.string()).optional().describe("Replaces all tags. Max 500 characters in total"),
       add_tags: z.array(z.string()).optional().describe("Tags to add"),
       remove_tags: z.array(z.string()).optional().describe("Tags to remove"),
-      category_id: z.string().regex(/^\d+$/).optional().describe("YouTube category id. Gaming is 20"),
+      category_id: categoryId.optional(),
       made_for_kids: z.boolean().optional().describe("Only pass this to change an existing answer"),
       paid_promotion: z.boolean().optional().describe("Only pass this to change an existing answer"),
+      footer: z
+        .boolean()
+        .optional()
+        .describe(
+          "The saved footer is added to any new description. Pass false to skip it, for example when undoing an edit. " +
+            "Pass true without a description to add or refresh the footer on the current one",
+        ),
     },
     annotations: WRITE,
   },
@@ -73,7 +100,7 @@ server.registerTool(
     description: "Upload a local PNG or JPEG as the video's thumbnail. 1280x720 (16:9) works best.",
     inputSchema: {
       video_id: videoId,
-      image_path: z.string().refine(isAbsolute, "Must be an absolute path").describe("Absolute path to the image"),
+      image_path: imagePath,
     },
     annotations: WRITE,
   },
@@ -83,7 +110,21 @@ server.registerTool(
 server.registerTool(
   "list_playlists",
   { description: "List the channel's playlists with their ids.", annotations: READ },
-  async () => reply(await youtube.listPlaylists()),
+  async () => reply(await playlists.listPlaylists()),
+);
+
+server.registerTool(
+  "create_playlist",
+  {
+    description: "Create a playlist. If one with the same title exists, returns that one instead.",
+    inputSchema: {
+      title: z.string().trim().min(1).max(150),
+      description: z.string().max(5000).default(""),
+      privacy: privacy.default("public"),
+    },
+    annotations: { ...WRITE, destructiveHint: false },
+  },
+  async (args) => reply(await playlists.createPlaylist(args.title, args.description, args.privacy)),
 );
 
 server.registerTool(
@@ -96,7 +137,58 @@ server.registerTool(
     },
     annotations: { ...WRITE, destructiveHint: false },
   },
-  async ({ playlist_id, video_ids }) => reply(await youtube.addToPlaylist(playlist_id, video_ids)),
+  async ({ playlist_id, video_ids }) => reply(await playlists.addToPlaylist(playlist_id, video_ids)),
+);
+
+server.registerTool(
+  "remove_from_playlist",
+  {
+    description: "Remove one or more videos from a playlist. The videos themselves are not deleted.",
+    inputSchema: {
+      playlist_id: z.string().min(1).describe("Playlist id from list_playlists"),
+      video_ids: z.array(videoId).min(1).max(50),
+    },
+    annotations: WRITE,
+  },
+  async ({ playlist_id, video_ids }) => reply(await playlists.removeFromPlaylist(playlist_id, video_ids)),
+);
+
+server.registerTool(
+  "description_footer",
+  {
+    description:
+      "Read or set the footer (links, hashtags, specs) added to the end of descriptions. Leave text out to read it. " +
+      "Setting it does not change existing videos; use update_video with footer: true for those.",
+    inputSchema: { text: z.string().optional().describe("New footer. An empty string turns it off") },
+    annotations: { ...WRITE, openWorldHint: false },
+  },
+  async ({ text }) => {
+    const footer = text === undefined ? await readFooter() : await saveFooter(text);
+    return reply({ footer: footer.text });
+  },
+);
+
+server.registerTool(
+  "schedule_stream",
+  {
+    description:
+      "Schedule a new live stream with its details already right, connected to the user's OBS stream key. It goes " +
+      "live when OBS starts streaming and ends about a minute after OBS stops. Marked not made for kids and no paid " +
+      "promotion. Creates a new stream every time: use update_video to change one that is already scheduled.",
+    inputSchema: {
+      title: z.string().describe("Max 100 characters"),
+      start_time: z.iso.datetime({ offset: true }).describe("With the user's UTC offset, e.g. 2027-01-05T19:00:00+05:30"),
+      privacy: privacy.describe("Public streams are visible on the channel right away. Ask the user if unsure"),
+      description: z.string().default("").describe("The saved footer is added automatically"),
+      tags: z.array(z.string()).optional(),
+      category_id: categoryId.default("20"),
+      thumbnail_path: imagePath.optional(),
+      playlist_id: z.string().min(1).optional().describe("Playlist to add the stream to"),
+      stream_key_name: z.string().optional().describe("Only needed when the channel has several stream keys"),
+    },
+    annotations: { ...WRITE, destructiveHint: false, idempotentHint: false },
+  },
+  async (plan) => reply(await scheduleStream(plan)),
 );
 
 if (import.meta.main) await server.connect(new StdioServerTransport());
