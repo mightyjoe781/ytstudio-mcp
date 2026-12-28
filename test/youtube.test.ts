@@ -85,7 +85,7 @@ test("listVideos puts live streams first, without duplicates", async () => {
 
 test("addToPlaylist skips videos already there and reports partial failures", async () => {
   fake.respond = ({ method, query, body }) => {
-    if (method === "GET") return { body: { items: query.get("videoId") === "old" ? [{ id: "x" }] : [] } };
+    if (method === "GET") return { body: { items: query.get("videoId") === "old" ? [{ id: "x", contentDetails: { videoId: "old" } }] : [] } };
     if (body.snippet.resourceId.videoId === "bad") {
       return { status: 404, body: { error: { message: "Video <b>not</b> found", errors: [{ reason: "videoNotFound" }] } } };
     }

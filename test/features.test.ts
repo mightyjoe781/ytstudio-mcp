@@ -124,10 +124,12 @@ test("create_playlist creates once", async () => {
   assert.equal(fake.calls.at(-1)?.body.status.privacyStatus, "public");
 });
 
+const entry = (id: string, videoId = ID) => ({ id, contentDetails: { videoId } });
+
 test("remove_from_playlist removes every copy and reports videos not there", async () => {
   fake.respond = ({ method, query }) => {
     if (method === "DELETE") return { body: {} };
-    return { body: { items: query.get("videoId") === ID ? [{ id: "e1" }, { id: "e2" }] : [] } };
+    return { body: { items: query.get("videoId") === ID ? [entry("e1"), entry("e2"), entry("other", "zzzzzzzzzzz")] : [] } };
   };
   const result = await call("remove_from_playlist", { playlist_id: "PL", video_ids: [ID, "zzzzzzzzzzz"] });
   assert.deepEqual(result, { removed: [ID], not_in_playlist: ["zzzzzzzzzzz"], failed: [] });

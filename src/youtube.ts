@@ -7,6 +7,9 @@ const UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/";
 const MAX_THUMBNAIL_BYTES = 50 * 1024 * 1024;
 export const VIDEO_PARTS = "snippet,status,paidProductPlacementDetails";
 
+/** Long enough for a large thumbnail on a slow connection. */
+const TIMEOUT_MS = 60_000;
+
 type Params = Record<string, string>;
 
 export class YouTubeError extends Error {
@@ -18,9 +21,14 @@ export class YouTubeError extends Error {
 }
 
 async function request(url: string, params: Params, init: RequestInit = {}): Promise<any> {
+  const token = await getAccessToken();
   const res = await fetch(`${url}?${new URLSearchParams(params)}`, {
     ...init,
-    headers: { ...init.headers, authorization: `Bearer ${await getAccessToken()}` },
+    headers: { ...init.headers, authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch((err) => {
+    const hint = init.method ? " The change may still have gone through: check before trying again." : "";
+    throw new Error(`Could not reach YouTube (${err.message}).${hint}`);
   });
   const body: any = await res.json().catch(() => ({}));
   if (!res.ok) {

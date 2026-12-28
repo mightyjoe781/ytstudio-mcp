@@ -1,8 +1,9 @@
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const CONFIG_DIR = process.env.YTSTUDIO_CONFIG_DIR ?? join(homedir(), ".config", "ytstudio-mcp");
+// `||` so an empty variable cannot put the login file in the current folder.
+export const CONFIG_DIR = process.env.YTSTUDIO_CONFIG_DIR || join(homedir(), ".config", "ytstudio-mcp");
 export const TOKEN_FILE = join(CONFIG_DIR, "token.json");
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const LOGIN_HINT = "Ask the user to run `npm run login` in the ytstudio-mcp folder.";
@@ -20,7 +21,11 @@ export interface TokenResponse {
 }
 
 export async function requestToken(params: Record<string, string>): Promise<TokenResponse> {
-  const res = await fetch(TOKEN_URL, { method: "POST", body: new URLSearchParams(params) });
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    body: new URLSearchParams(params),
+    signal: AbortSignal.timeout(30_000),
+  });
   const body: any = await res.json().catch(() => ({}));
   if (!res.ok) {
     const reason = `${body.error ?? `HTTP ${res.status}`}: ${body.error_description ?? "no details"}`;
@@ -38,8 +43,9 @@ export async function requestToken(params: Record<string, string>): Promise<Toke
 export async function saveLogin(login: StoredLogin): Promise<void> {
   await mkdir(CONFIG_DIR, { recursive: true, mode: 0o700 });
   const tmp = `${TOKEN_FILE}.tmp`;
-  await writeFile(tmp, JSON.stringify(login, null, 2), { mode: 0o600 });
-  await chmod(tmp, 0o600);
+  // The mode only applies to new files, so a leftover one must go first.
+  await rm(tmp, { force: true });
+  await writeFile(tmp, JSON.stringify(login, null, 2), { mode: 0o600, flag: "wx" });
   await rename(tmp, TOKEN_FILE);
 }
 

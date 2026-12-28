@@ -16,7 +16,13 @@ async function main(): Promise<void> {
   const raw = await readFile(secretPath, "utf8").catch(() => {
     throw new Error(`Cannot read ${secretPath}. See "Setup" in README.md for how to create it.`);
   });
-  const client = JSON.parse(raw).installed;
+  let client: any;
+  try {
+    client = JSON.parse(raw).installed;
+  } catch {
+    // The parser's own message can quote part of the secret.
+    throw new Error(`${secretPath} is not valid JSON. Download it again.`);
+  }
   if (!client?.client_id || !client?.client_secret) {
     throw new Error(`${secretPath} is not a "Desktop app" OAuth client file.`);
   }
@@ -43,7 +49,7 @@ async function main(): Promise<void> {
   const codePromise = new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Login timed out after 5 minutes.")), TIMEOUT_MS);
     server.on("request", (req, res) => {
-      const query = new URL(req.url ?? "/", redirectUri).searchParams;
+      const query = new URLSearchParams(req.url?.split("?")[1]);
       // Ignore favicon requests and anything that did not come from our own login.
       if (query.get("state") !== state) {
         res.writeHead(404).end();
@@ -76,6 +82,7 @@ async function main(): Promise<void> {
   // Confirm the login reaches a channel before saving it.
   const res = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", {
     headers: { authorization: `Bearer ${token.access_token}` },
+    signal: AbortSignal.timeout(30_000),
   });
   const body: any = await res.json();
   if (!res.ok) throw new Error(`YouTube rejected the login: ${body.error?.message ?? `HTTP ${res.status}`}`);

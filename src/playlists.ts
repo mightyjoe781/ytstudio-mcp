@@ -69,8 +69,11 @@ async function forEachVideo(videoIds: string[], step: (videoId: string) => Promi
   return { changed, skipped, failed };
 }
 
-const findEntries = (playlistId: string, videoId: string) =>
-  getAll("playlistItems", { part: "id", playlistId, videoId });
+async function findEntries(playlistId: string, videoId: string): Promise<any[]> {
+  const items = await getAll("playlistItems", { part: "id,contentDetails", playlistId, videoId });
+  // Entries get deleted based on this, so do not rely on the API's filter alone.
+  return items.filter((item) => item.contentDetails.videoId === videoId);
+}
 
 export async function addToPlaylist(playlistId: string, videoIds: string[]) {
   const { changed, skipped, failed } = await forEachVideo(videoIds, async (videoId) => {
