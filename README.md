@@ -11,13 +11,15 @@ thumbnails and playlists, and schedules OBS streams with the right details from 
 | `check_videos` | Finds recent videos with a generic title, missing tags, no playlist and similar problems |
 | `get_video` | Current details of one video |
 | `update_video` | Title, description, tags (replace, add or remove) and category |
-| `set_thumbnail` | Upload a local PNG or JPEG |
+| `set_thumbnail` | Upload a PNG or JPEG from a file or the clipboard |
+| `find_images` | The newest images in Downloads and on the Desktop |
 | `description_footer` | Save links and hashtags to add to the end of descriptions |
 | `list_playlists` | Playlists and their ids |
 | `create_playlist` | Create a playlist, unless one with that title exists |
 | `add_to_playlist` | Add one or more videos, skipping duplicates |
 | `remove_from_playlist` | Take videos out of a playlist |
 | `schedule_stream` | Schedule a stream for OBS with title, tags, thumbnail and playlist set |
+| `login` | Log in again or switch channel from the chat |
 
 Things you can ask Claude:
 
@@ -30,6 +32,9 @@ Things you can ask Claude:
 - **Defaults:** videos are marked "not made for kids" and "no paid promotion" when edited, if those were never
   answered. An existing "yes" stays until you ask to change it.
 - **Undo:** `update_video` returns the previous values of whatever it changed.
+- **Thumbnails from chat:** Claude cannot pass on an image attached to the chat. On macOS, copy the image and ask Claude
+  to use the clipboard. Otherwise save it to Downloads and ask for the latest image there.
+- **Logging in again:** ask Claude to "log in to YouTube". The Google JSON file is only needed the first time.
 - **Footer:** added to every new description. After you change it, a video's old footer is replaced the next time
   its description is edited.
 - **Scheduled streams:** the stream goes live when OBS starts sending with the connected stream key. It ends about a
@@ -124,6 +129,7 @@ Custom thumbnails need a phone-verified channel: <https://www.youtube.com/verify
   has no narrower permission for editing videos. Never share or commit it. To cut off access, remove the app at
   <https://myaccount.google.com/permissions>.
 - Keep Claude's permission prompts on for the tools that change things. Read-only tools are safe to always allow.
+- Check which image Claude is about to use before approving `set_thumbnail`, especially from the clipboard.
 - The server only talks to Google, and stream keys are never read or shown.
 
 ## Development

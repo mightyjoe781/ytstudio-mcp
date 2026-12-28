@@ -10,6 +10,9 @@ YouTube channel when you ask it to. The developer runs no server and receives no
 With your permission, it uses the YouTube Data API to read and change your videos, live streams, thumbnails and
 playlists. It only does this when you or your assistant use one of its tools.
 
+To set a thumbnail, it can read the image you name or the one on your clipboard, and list recent image files in your
+Downloads and Desktop folders.
+
 ## What it stores
 
 These stay on your computer, in `~/.config/ytstudio-mcp`:
@@ -22,7 +25,8 @@ It has no analytics, tracking or advertising.
 ## Who receives data
 
 - **Google**, to carry out your requests.
-- **The AI assistant you connect it to**, which receives the results, such as video titles and descriptions. That
+- **The AI assistant you connect it to**, which receives the results, such as video titles, descriptions and image
+  file names. That
   provider's own privacy policy applies.
 
 Nothing is sold or shared with anyone else.
