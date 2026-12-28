@@ -84,11 +84,37 @@ npm run login -- ~/Downloads/client_secret_XXXX.json
 The login is saved to `~/.config/ytstudio-mcp/token.json`, readable only by you. You can delete the downloaded JSON
 afterwards. If you logged in while the app was still in "Testing", publish it and log in once more.
 
-### 3. Add it to Claude Code
+### 3. Add it to Claude
+
+Claude Code and the desktop app keep separate lists, so add it to each one you use.
+
+**Claude Code**, from the `ytstudio-mcp` folder:
 
 ```bash
 claude mcp add ytstudio -s user -- node "$PWD/src/server.ts"
 ```
+
+**Claude desktop app:**
+
+1. Open **Settings → Developer → Edit Config**. On macOS the file is
+   `~/Library/Application Support/Claude/claude_desktop_config.json`.
+2. Add `ytstudio` under `mcpServers`, keeping anything already in the file:
+
+   ```json
+   {
+     "mcpServers": {
+       "ytstudio": {
+         "command": "/opt/homebrew/bin/node",
+         "args": ["/full/path/to/ytstudio-mcp/src/server.ts"]
+       }
+     }
+   }
+   ```
+
+   Use full paths, because the app may not find `node` by name. `which node` and `pwd` print yours.
+3. Quit the app completely (Cmd+Q on macOS) and open it again.
+
+To test it, ask Claude to "check my last 3 videos". That changes nothing.
 
 Custom thumbnails need a phone-verified channel: <https://www.youtube.com/verify>.
 
