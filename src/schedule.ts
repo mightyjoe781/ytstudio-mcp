@@ -1,6 +1,7 @@
 import { applyFooter, readFooter } from "./footer.ts";
+import { readImage } from "./images.ts";
 import { type Privacy, addToPlaylist } from "./playlists.ts";
-import { checkLimits, get, readThumbnail, send, setThumbnail, updateVideo } from "./youtube.ts";
+import { checkLimits, get, send, setThumbnail, updateVideo } from "./youtube.ts";
 
 export interface StreamPlan {
   title: string;
@@ -34,7 +35,7 @@ export async function scheduleStream(plan: StreamPlan) {
   if (Date.parse(plan.start_time) <= Date.now()) throw new Error("start_time must be in the future.");
   const description = applyFooter(plan.description, await readFooter());
   checkLimits({ title: plan.title, description, tags: plan.tags });
-  if (plan.thumbnail_path) await readThumbnail(plan.thumbnail_path);
+  if (plan.thumbnail_path) await readImage(plan.thumbnail_path);
   const key = await pickStreamKey(plan.stream_key_name);
 
   const { id } = await send("POST", "liveBroadcasts", { part: "snippet,status,contentDetails" }, {

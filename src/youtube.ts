@@ -1,10 +1,9 @@
-import { readFile, stat } from "node:fs/promises";
 import { getAccessToken } from "./auth.ts";
 import { applyFooter, readFooter } from "./footer.ts";
+import { readImage } from "./images.ts";
 
 const API = "https://www.googleapis.com/youtube/v3/";
 const UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/";
-const MAX_THUMBNAIL_BYTES = 50 * 1024 * 1024;
 export const VIDEO_PARTS = "snippet,status,paidProductPlacementDetails";
 
 /** Long enough for a large thumbnail on a slow connection. */
@@ -254,24 +253,8 @@ export async function listVideos(limit: number) {
 
 // ---------- thumbnails ----------
 
-export function imageType(bytes: Uint8Array): "image/png" | "image/jpeg" | undefined {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  return undefined;
-}
-
-export async function readThumbnail(imagePath: string) {
-  const info = await stat(imagePath).catch(() => undefined);
-  if (!info?.isFile()) throw new Error(`No image file at ${imagePath}`);
-  if (info.size > MAX_THUMBNAIL_BYTES) throw new Error("The image is over YouTube's 50 MB limit.");
-  const image = await readFile(imagePath);
-  const type = imageType(image);
-  if (!type) throw new Error("The thumbnail must be a real PNG or JPEG file. Convert it first.");
-  return { image, type };
-}
-
 export async function setThumbnail(videoId: string, imagePath: string) {
-  const { image, type } = await readThumbnail(imagePath);
+  const { image, type } = await readImage(imagePath);
   await request(
     `${UPLOAD_API}thumbnails/set`,
     { videoId, uploadType: "media" },

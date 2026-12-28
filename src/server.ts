@@ -4,6 +4,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { checkVideos } from "./check.ts";
 import { readFooter, saveFooter } from "./footer.ts";
+import { recentImages } from "./images.ts";
+import { loginFromChat } from "./login.ts";
 import * as playlists from "./playlists.ts";
 import { scheduleStream } from "./schedule.ts";
 import * as youtube from "./youtube.ts";
@@ -31,7 +33,10 @@ const videoId = z
 const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 
 const categoryId = z.string().regex(/^\d+$/).describe("YouTube category id. Gaming is 20");
-const imagePath = z.string().refine(isAbsolute, "Must be an absolute path").describe("Absolute path to a PNG or JPEG");
+const imagePath = z
+  .string()
+  .refine((value) => value === "clipboard" || isAbsolute(value), 'Must be an absolute path or "clipboard"')
+  .describe('Absolute path to a PNG or JPEG, or "clipboard" for the image the user last copied');
 const privacy = z.enum(["public", "unlisted", "private"]);
 
 server.registerTool(
@@ -99,7 +104,10 @@ server.registerTool(
 server.registerTool(
   "set_thumbnail",
   {
-    description: "Upload a local PNG or JPEG as the video's thumbnail. 1280x720 (16:9) works best.",
+    description: 
+      "Set a video's thumbnail from an image on the user's computer. 1280x720 (16:9) works best. An image attached to " +
+      'the chat cannot be sent directly: if the user pasted it, use "clipboard", since it is usually still there. ' +
+      "Otherwise use find_images to locate the saved file, and confirm which one if it is not obvious.",
     inputSchema: z.strictObject({
       video_id: videoId,
       image_path: imagePath,
@@ -107,6 +115,16 @@ server.registerTool(
     annotations: WRITE,
   },
   async ({ video_id, image_path }) => reply(await youtube.setThumbnail(video_id, image_path)),
+);
+
+server.registerTool(
+  "find_images",
+  {
+    description: "List the 10 newest PNG and JPEG files in Downloads and on the Desktop, to find a saved thumbnail.",
+    inputSchema: z.strictObject({}),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  async () => reply(await recentImages()),
 );
 
 server.registerTool(
@@ -196,5 +214,22 @@ server.registerTool(
   },
   async (plan) => reply(await scheduleStream(plan)),
 );
+
+server.registerTool(
+  "login",
+  {
+    description:
+      "Log in to YouTube, or switch channel, by opening Google's login page in the user's browser. Only use it when " +
+      "the user asks or another tool says the login is missing or expired.",
+    inputSchema: z.strictObject({}),
+    annotations: { ...WRITE, destructiveHint: false },
+  },
+  async () => reply(await loginFromChat()),
+);
+
+// Shows up as a slash command in Claude Code.
+server.registerPrompt("login", { description: "Log in to YouTube or switch channel" }, () => ({
+  messages: [{ role: "user", content: { type: "text", text: "Use the ytstudio login tool to log me in to YouTube." } }],
+}));
 
 if (import.meta.main) await server.connect(new StdioServerTransport());

@@ -6,7 +6,7 @@ import { join } from "node:path";
 export const CONFIG_DIR = process.env.YTSTUDIO_CONFIG_DIR || join(homedir(), ".config", "ytstudio-mcp");
 export const TOKEN_FILE = join(CONFIG_DIR, "token.json");
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const LOGIN_HINT = "Ask the user to run `npm run login` in the ytstudio-mcp folder.";
+const LOGIN_HINT = "Use the login tool, or ask the user to run `npm run login` in the ytstudio-mcp folder.";
 
 export interface StoredLogin {
   client_id: string;
@@ -49,16 +49,20 @@ export async function saveLogin(login: StoredLogin): Promise<void> {
   await rename(tmp, TOKEN_FILE);
 }
 
+export async function readLogin(): Promise<StoredLogin | undefined> {
+  try {
+    return JSON.parse(await readFile(TOKEN_FILE, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
 let cached: { token: string; refreshToken: string; expiresAt: number } | undefined;
 
 /** Re-reads the login file each time, so a new login works without restarting the server. */
 export async function getAccessToken(): Promise<string> {
-  let login: StoredLogin;
-  try {
-    login = JSON.parse(await readFile(TOKEN_FILE, "utf8"));
-  } catch {
-    throw new Error(`Not logged in to YouTube. ${LOGIN_HINT}`);
-  }
+  const login = await readLogin();
+  if (!login) throw new Error(`Not logged in to YouTube. ${LOGIN_HINT}`);
   if (cached && cached.refreshToken === login.refresh_token && Date.now() < cached.expiresAt) return cached.token;
 
   const res = await requestToken({ ...login, grant_type: "refresh_token" });
