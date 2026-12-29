@@ -7,7 +7,8 @@ import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { CONFIG_DIR, TOKEN_FILE, readLogin, requestToken, saveLogin } from "./auth.ts";
+import { CONFIG_DIR, readLogin, requestToken } from "./auth.ts";
+import { loginFolders, saveChannel, toChannel } from "./channels.ts";
 
 const SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
 const TIMEOUT_MS = 5 * 60_000;
@@ -39,8 +40,10 @@ async function readClientFile(path: string): Promise<Client> {
 /** The JSON file is only needed once: after that its details are saved with the login. */
 export async function findClient(path?: string, downloads = join(homedir(), "Downloads")): Promise<Client> {
   if (path) return readClientFile(path);
-  const saved = await readLogin();
-  if (saved?.client_id && saved.client_secret) return saved;
+  for (const folder of await loginFolders()) {
+    const saved = await readLogin(folder);
+    if (saved?.client_id && saved.client_secret) return saved;
+  }
 
   const files = [join(CONFIG_DIR, "client_secret.json")];
   const names = await readdir(downloads).catch(() => []);
@@ -81,11 +84,8 @@ async function finishLogin(client: Client, code: string, verifier: string, redir
   const channel = body.items?.[0];
   if (!channel) throw new Error("That account has no YouTube channel. Log in again and pick the channel account.");
 
-  await saveLogin({
-    client_id: client.client_id,
-    client_secret: client.client_secret,
-    refresh_token: token.refresh_token,
-  });
+  const { client_id, client_secret } = client;
+  await saveChannel({ client_id, client_secret, refresh_token: token.refresh_token }, toChannel(channel));
   return channel.snippet.title;
 }
 
@@ -180,7 +180,7 @@ if (import.meta.main) {
   try {
     const { url, done } = await startLogin(await findClient(process.argv[2]));
     console.log(`Opening your browser. If nothing happens, open this URL:\n\n${url}\n`);
-    console.log(`Logged in to "${await done}". Saved to ${TOKEN_FILE}`);
+    console.log(`Logged in to "${await done}". Saved in ${CONFIG_DIR}`);
     process.exit(0);
   } catch (err) {
     console.error(`Login failed: ${(err as Error).message}`);

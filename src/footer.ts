@@ -1,9 +1,10 @@
 /** A saved block of text (links, hashtags, specs) that goes at the end of video descriptions. */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_DIR } from "./auth.ts";
+import { activeLogin } from "./auth.ts";
 
-const FOOTER_FILE = join(CONFIG_DIR, "footer.json");
+/** Each channel has its own footer. */
+const footerFile = () => join(activeLogin().folder, "footer.json");
 
 /** Old footers are kept so they can be swapped for the current one instead of piling up. */
 export interface Footer {
@@ -12,11 +13,12 @@ export interface Footer {
 }
 
 export async function readFooter(): Promise<Footer> {
+  const file = footerFile();
   try {
-    return JSON.parse(await readFile(FOOTER_FILE, "utf8"));
+    return JSON.parse(await readFile(file, "utf8"));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { text: "", old: [] };
-    throw new Error(`Cannot read ${FOOTER_FILE}: ${(err as Error).message}`);
+    throw new Error(`Cannot read ${file}: ${(err as Error).message}`);
   }
 }
 
@@ -27,8 +29,8 @@ export async function saveFooter(value: string): Promise<Footer> {
   const previous = await readFooter();
   const old = [...new Set([previous.text, ...previous.old])].filter((item) => item && item !== text);
   const footer = { text, old };
-  await mkdir(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  await writeFile(FOOTER_FILE, JSON.stringify(footer, null, 2));
+  await mkdir(activeLogin().folder, { recursive: true, mode: 0o700 });
+  await writeFile(footerFile(), JSON.stringify(footer, null, 2));
   return footer;
 }
 

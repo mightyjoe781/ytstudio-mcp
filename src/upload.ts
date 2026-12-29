@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { stat } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { getAccessToken } from "./auth.ts";
+import { activeLogin, getAccessToken } from "./auth.ts";
 import { applyFooter, readFooter } from "./footer.ts";
 import { readImage } from "./images.ts";
 import { type Privacy, addToPlaylist } from "./playlists.ts";
@@ -48,6 +48,8 @@ export interface UploadPlan {
 interface Upload {
   id: string;
   path: string;
+  folder: string;
+  channel?: string;
   total: number;
   sent: number;
   /** Once the last byte has been sent, a video may exist even if YouTube's answer never arrived. */
@@ -208,9 +210,11 @@ async function finish(plan: UploadPlan, image: Awaited<ReturnType<typeof readIma
 
 function report(upload: Upload) {
   const { id: upload_id, state, sent, total, result, error } = upload;
-  if (state === "failed") return { upload_id, state, error };
-  if (state === "done") return { upload_id, state, ...result };
+  const channel = upload.channel && { channel: upload.channel };
+  if (state === "failed") return { ...channel, upload_id, state, error };
+  if (state === "done") return { ...channel, upload_id, state, ...result };
   return {
+    ...channel,
     upload_id,
     state,
     progress: `${Math.floor((sent / total) * 100)}% of ${(total / 1e6).toFixed(1)} MB`,
@@ -231,7 +235,10 @@ export async function uploadVideo(plan: UploadPlan, { waitMs = CHAT_WAIT_MS, ret
   // Read now, because the clipboard may hold something else by the time the upload is done.
   const image = plan.thumbnail_path ? await readImage(plan.thumbnail_path) : undefined;
   const { file, type } = await openVideo(plan.file_path);
-  const running = [...uploads.values()].find((item) => item.state === "uploading" && item.path === plan.file_path);
+  const { folder, title: channel } = activeLogin();
+  const running = [...uploads.values()].find(
+    (item) => item.state === "uploading" && item.path === plan.file_path && item.folder === folder,
+  );
   if (running) throw new Error(`This file is already being uploaded. Use upload_status with upload_id ${running.id}.`);
 
   const body = {
@@ -253,7 +260,16 @@ export async function uploadVideo(plan: UploadPlan, { waitMs = CHAT_WAIT_MS, ret
     },
     paidProductPlacementDetails: { hasPaidProductPlacement: plan.paid_promotion },
   };
-  const upload: Upload = { id: randomUUID(), path: plan.file_path, total: file.size, sent: 0, sentAll: false, state: "uploading" };
+  const upload: Upload = {
+    id: randomUUID(),
+    path: plan.file_path,
+    folder,
+    channel,
+    total: file.size,
+    sent: 0,
+    sentAll: false,
+    state: "uploading",
+  };
   uploads.set(upload.id, upload);
   const job = (async () => {
     try {
