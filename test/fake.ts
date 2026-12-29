@@ -28,8 +28,9 @@ export const video = () => ({
   paidProductPlacementDetails: { hasPaidProductPlacement: false } as any,
 });
 
-export type Call = { method: string; path: string; query: URLSearchParams; body: any };
-export const fake: { calls: Call[]; respond: (call: Call) => { status?: number; body: unknown } } = {
+export type Call = { method: string; path: string; query: URLSearchParams; body: any; headers: Headers };
+type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
+export const fake: { calls: Call[]; respond: (call: Call) => Reply | Promise<Reply> } = {
   calls: [],
   respond: () => ({ body: {} }),
 };
@@ -42,9 +43,9 @@ beforeEach(() => {
     if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "t", expires_in: 3600 });
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     const path = url.pathname.replace("/youtube/v3/", "/");
-    const call = { method: init.method ?? "GET", path, query: url.searchParams, body };
+    const call = { method: init.method ?? "GET", path, query: url.searchParams, body, headers: new Headers(init.headers) };
     fake.calls.push(call);
-    const res = fake.respond(call);
-    return Response.json(res.body, { status: res.status ?? 200 });
+    const { status, headers, body: answer = {} } = await fake.respond(call);
+    return Response.json(answer, { status, headers });
   }) as typeof fetch;
 });
