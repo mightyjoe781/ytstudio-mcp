@@ -41,6 +41,17 @@ test("update_video sends the edit", async () => {
   assert.deepEqual(result.previous.tags, ["ps5", "Live Stream"]);
 });
 
+test("update_video publishes a video and get_video shows its schedule", async () => {
+  const current = video();
+  current.status = { ...current.status, privacyStatus: "private", publishAt: "2099-01-01T00:00:00Z" };
+  fake.respond = ({ method, body }) => ({ body: method === "PUT" ? body : { items: [current] } });
+  const before = await call("get_video", { video_id: ID });
+  assert.deepEqual([before.publish_at, before.altered_content], ["2099-01-01T00:00:00Z", null]);
+  const result = await call("update_video", { video_id: ID, privacy: "public" });
+  assert.equal(result.video.privacy, "public");
+  assert.deepEqual(result.previous, { privacy: "private", publish_at: "2099-01-01T00:00:00Z" });
+});
+
 test("update_video writes nothing when nothing changes", async () => {
   fake.respond = () => ({ body: { items: [video()] } });
   assert.equal((await call("update_video", { video_id: ID })).updated, false);

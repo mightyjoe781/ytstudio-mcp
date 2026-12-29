@@ -1,9 +1,10 @@
 import { getAccessToken } from "./auth.ts";
 import { applyFooter, readFooter } from "./footer.ts";
 import { readImage } from "./images.ts";
+import type { Privacy } from "./playlists.ts";
 
 const API = "https://www.googleapis.com/youtube/v3/";
-const UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/";
+export const UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3/";
 export const VIDEO_PARTS = "snippet,status,paidProductPlacementDetails";
 
 /** Long enough for a large thumbnail on a slow connection. */
@@ -19,6 +20,15 @@ export class YouTubeError extends Error {
   }
 }
 
+export async function readError(res: Response): Promise<YouTubeError> {
+  const body: any = await res.json().catch(() => ({}));
+  const reason = body.error?.errors?.[0]?.reason ?? `HTTP ${res.status}`;
+  // Google puts HTML links in some messages.
+  const message = String(body.error?.message ?? res.statusText).replace(/<[^>]+>/g, "");
+  const hint = reason === "quotaExceeded" ? " The daily quota resets at midnight Pacific time." : "";
+  return new YouTubeError(reason, message + hint);
+}
+
 async function request(url: string, params: Params, init: RequestInit = {}): Promise<any> {
   const token = await getAccessToken();
   const res = await fetch(`${url}?${new URLSearchParams(params)}`, {
@@ -29,15 +39,8 @@ async function request(url: string, params: Params, init: RequestInit = {}): Pro
     const hint = init.method ? " The change may still have gone through: check before trying again." : "";
     throw new Error(`Could not reach YouTube (${err.message}).${hint}`);
   });
-  const body: any = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const reason = body.error?.errors?.[0]?.reason ?? `HTTP ${res.status}`;
-    // Google puts HTML links in some messages.
-    const message = String(body.error?.message ?? res.statusText).replace(/<[^>]+>/g, "");
-    const hint = reason === "quotaExceeded" ? " The daily quota resets at midnight Pacific time." : "";
-    throw new YouTubeError(reason, message + hint);
-  }
-  return body;
+  if (!res.ok) throw await readError(res);
+  return res.json().catch(() => ({}));
 }
 
 export const get = (path: string, params: Params) => request(API + path, params);
@@ -60,6 +63,10 @@ export interface VideoChanges {
   category_id?: string;
   made_for_kids?: boolean;
   paid_promotion?: boolean;
+  altered_content?: boolean;
+  privacy?: Privacy;
+  /** Schedules a private video to become public. */
+  publish_at?: string;
   /** Add the saved footer. On by default when the description changes. */
   footer?: boolean;
 }
@@ -73,8 +80,11 @@ export function describeVideo(video: any) {
     tags: snippet.tags ?? [],
     category_id: snippet.categoryId,
     privacy: status.privacyStatus,
+    publish_at: status.publishAt ?? null,
     made_for_kids: status.selfDeclaredMadeForKids ?? null,
     paid_promotion: video.paidProductPlacementDetails?.hasPaidProductPlacement ?? null,
+    // YouTube saves this but only returns it right after a change. null means unknown.
+    altered_content: status.containsSyntheticMedia ?? null,
     url: `https://youtu.be/${video.id}`,
     studio_url: `https://studio.youtube.com/video/${video.id}/edit`,
   };
@@ -96,6 +106,24 @@ function editTags(current: string[], changes: VideoChanges): string[] {
       seen.add(key);
       return true;
     });
+}
+
+export function futureTime(name: string, value: string, now = Date.now()): string {
+  // YouTube publishes straight away when the time has passed.
+  if (!(Date.parse(value) > now)) throw new Error(`${name} must be in the future.`);
+  return new Date(value).toISOString();
+}
+
+/** When a video will be public, after the changes. Undefined when it is not scheduled. */
+function nextSchedule(status: any, changes: VideoChanges, now: number): string | undefined {
+  const privacy = changes.privacy ?? status.privacyStatus;
+  if (changes.publish_at) {
+    if (privacy !== "private") throw new Error(`publish_at needs a private video, and this one would be ${privacy}.`);
+    if (status.privacyStatus === "public") throw new Error("This video is already public, so it cannot be scheduled.");
+    return futureTime("publish_at", changes.publish_at, now);
+  }
+  // YouTube rejects a schedule that has already passed, so only a live one is sent back.
+  return privacy === "private" && Date.parse(status.publishAt) > now ? status.publishAt : undefined;
 }
 
 /** Check text against YouTube's limits before sending anything. */
@@ -145,17 +173,25 @@ export function buildUpdate(current: any, changes: VideoChanges, now = Date.now(
   }
 
   const kids = changes.made_for_kids ?? status.selfDeclaredMadeForKids ?? false;
-  if (kids !== status.selfDeclaredMadeForKids) {
+  const privacy = changes.privacy ?? status.privacyStatus;
+  const altered = changes.altered_content ?? status.containsSyntheticMedia;
+  const publishAt = nextSchedule(status, changes, now);
+  if (
+    kids !== status.selfDeclaredMadeForKids ||
+    privacy !== status.privacyStatus ||
+    altered !== status.containsSyntheticMedia ||
+    (changes.publish_at && Date.parse(publishAt!) !== Date.parse(status.publishAt))
+  ) {
     parts.push("status");
-    // YouTube rejects a schedule that has already passed, so only a live one is sent back.
-    const scheduled = status.publishAt && Date.parse(status.publishAt) > now;
     body.status = {
-      privacyStatus: status.privacyStatus,
-      publishAt: scheduled ? status.publishAt : undefined,
+      privacyStatus: privacy,
+      publishAt,
       license: status.license,
       embeddable: status.embeddable,
       publicStatsViewable: status.publicStatsViewable,
       selfDeclaredMadeForKids: kids,
+      // YouTube keeps the saved answer when this is left out, which it is when unknown.
+      containsSyntheticMedia: altered,
     };
   }
 
@@ -192,7 +228,11 @@ export async function updateVideo(videoId: string, changes: VideoChanges) {
   const after = describeVideo({ ...current, ...saved });
   // Old values of whatever changed, so an edit can be undone.
   const previous = Object.fromEntries(
-    Object.entries(before).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify((after as any)[key])),
+    Object.entries(before).filter(
+      ([key, value]) =>
+        JSON.stringify(value) !== JSON.stringify((after as any)[key]) &&
+        (key !== "altered_content" || changes.altered_content !== undefined),
+    ),
   );
   return { updated: true, previous, video: after };
 }
@@ -253,8 +293,9 @@ export async function listVideos(limit: number) {
 
 // ---------- thumbnails ----------
 
-export async function setThumbnail(videoId: string, imagePath: string) {
-  const { image, type } = await readImage(imagePath);
+export const setThumbnail = async (videoId: string, imagePath: string) => sendThumbnail(videoId, await readImage(imagePath));
+
+export async function sendThumbnail(videoId: string, { image, type }: Awaited<ReturnType<typeof readImage>>) {
   await request(
     `${UPLOAD_API}thumbnails/set`,
     { videoId, uploadType: "media" },

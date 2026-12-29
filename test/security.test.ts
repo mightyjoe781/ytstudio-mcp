@@ -82,7 +82,7 @@ test("an empty config variable falls back to the home folder", async () => {
 
 test("unsupported options are rejected instead of ignored", async () => {
   fake.respond = () => ({ body: { items: [video()] } });
-  await assert.rejects(call("update_video", { video_id: ID, privacy: "private" }), /privacy/);
+  await assert.rejects(call("update_video", { video_id: ID, language: "en" }), /language/);
   assert.equal(fake.calls.length, 0);
 });
 

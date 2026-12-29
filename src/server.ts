@@ -24,7 +24,7 @@ export const server = new McpServer(
 const READ = { readOnlyHint: true, openWorldHint: true };
 const WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
 
-// Inputs are strict: an unsupported option such as `privacy` on update_video must fail, not be ignored.
+// Inputs are strict: an unsupported option such as `language` on update_video must fail, not be ignored.
 const videoId = z
   .string()
   .regex(/^[\w-]{11}$/, "Expected an 11-character video id, not a URL")
@@ -38,6 +38,7 @@ const imagePath = z
   .refine((value) => value === "clipboard" || isAbsolute(value), 'Must be an absolute path or "clipboard"')
   .describe('Absolute path to a PNG or JPEG, or "clipboard" for the image the user last copied');
 const privacy = z.enum(["public", "unlisted", "private"]);
+const dateTime = z.iso.datetime({ offset: true });
 
 server.registerTool(
   "list_videos",
@@ -64,7 +65,9 @@ server.registerTool(
 server.registerTool(
   "get_video",
   {
-    description: "Get a video's title, description, tags, category, privacy, made-for-kids and paid-promotion settings.",
+    description:
+      "Get a video's title, description, tags, category, privacy, schedule, made-for-kids, paid-promotion and " +
+      "altered-content settings. altered_content is usually null, because YouTube does not return the saved answer.",
     inputSchema: z.strictObject({ video_id: videoId }),
     annotations: READ,
   },
@@ -75,7 +78,8 @@ server.registerTool(
   "update_video",
   {
     description:
-      "Change a video or stream's title, description, tags or category. Fields you leave out stay as they are. " +
+      "Change a video or stream's title, description, tags, category, privacy or publish time. Fields you leave out " +
+      "stay as they are. Making a video public shows it to everyone right away, so only do it when the user asks. " +
       "Also marks the video 'not made for kids' and 'no paid promotion' if those were never answered; with only " +
       "video_id it does just that. An existing 'yes' stays unless you pass false. Returns the previous values.",
     inputSchema: z.strictObject({
@@ -88,6 +92,14 @@ server.registerTool(
       category_id: categoryId.optional(),
       made_for_kids: z.boolean().optional().describe("Only pass this to change an existing answer"),
       paid_promotion: z.boolean().optional().describe("Only pass this to change an existing answer"),
+      altered_content: z.boolean().optional().describe("Whether it shows realistic altered or AI-made content"),
+      privacy: privacy.optional(),
+      publish_at: dateTime
+        .optional()
+        .describe(
+          "Make the video public at this time, with the user's UTC offset. Only for a private video that was never " +
+            "published. To move an existing schedule, pass the new time",
+        ),
       footer: z
         .boolean()
         .optional()
@@ -201,7 +213,7 @@ server.registerTool(
       "promotion. Creates a new stream every time: use update_video to change one that is already scheduled.",
     inputSchema: z.strictObject({
       title: z.string().describe("Max 100 characters"),
-      start_time: z.iso.datetime({ offset: true }).describe("With the user's UTC offset, e.g. 2027-01-05T19:00:00+05:30"),
+      start_time: dateTime.describe("With the user's UTC offset, e.g. 2027-01-05T19:00:00+05:30"),
       privacy: privacy.describe("Public streams are visible on the channel right away. Ask the user if unsure"),
       description: z.string().default("").describe("The saved footer is added automatically"),
       tags: z.array(z.string()).optional(),

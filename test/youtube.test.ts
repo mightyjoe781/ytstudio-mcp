@@ -45,6 +45,38 @@ test("a future schedule is kept and a past one is dropped", () => {
   assert.equal(publishAt("2027-02-01T00:00:00Z"), undefined);
 });
 
+test("status fields survive a change to one of them", () => {
+  const v = video();
+  v.status = { ...v.status, privacyStatus: "private", publishAt: "2099-01-01T00:00:00Z", containsSyntheticMedia: true };
+  assert.deepEqual(yt.buildUpdate(v, { made_for_kids: true }).body.status, { ...v.status, selfDeclaredMadeForKids: true });
+  assert.deepEqual(yt.buildUpdate(v, { altered_content: false }).body.status, { ...v.status, containsSyntheticMedia: false });
+  assert.deepEqual(yt.buildUpdate(v, { title: "New" }).parts, ["snippet"]);
+  // YouTube does not return this answer, and keeps it when it is left out.
+  delete v.status.containsSyntheticMedia;
+  assert.equal(yt.buildUpdate(v, { made_for_kids: true }).body.status.containsSyntheticMedia, undefined);
+});
+
+test("a private video can be published or scheduled", () => {
+  const v = video();
+  v.status.privacyStatus = "private";
+  const status = (changes: object) => yt.buildUpdate(v, changes).body.status;
+  assert.equal(status({ privacy: "public" }).privacyStatus, "public");
+  assert.equal(status({ publish_at: "2099-01-05T19:00:00+05:30" }).publishAt, "2099-01-05T13:30:00.000Z");
+  v.status.publishAt = "2099-01-05T13:30:00Z";
+  assert.equal(status({ publish_at: "2099-01-05T19:00:00+05:30" }), undefined);
+  assert.equal(status({ privacy: "public" }).publishAt, undefined);
+});
+
+test("only a private video that was never public can be scheduled", () => {
+  const publish_at = "2099-01-05T19:00:00Z";
+  assert.throws(() => yt.buildUpdate(video(), { publish_at }), /needs a private video/);
+  assert.throws(() => yt.buildUpdate(video(), { publish_at, privacy: "private" }), /already public/);
+  const v = video();
+  v.status.privacyStatus = "private";
+  assert.throws(() => yt.buildUpdate(v, { publish_at, privacy: "public" }), /needs a private video/);
+  assert.throws(() => yt.buildUpdate(v, { publish_at: "2020-01-01T00:00:00Z" }), /in the future/);
+});
+
 test("tags can be added, removed and replaced without duplicates", () => {
   const tags = (changes: object) => yt.buildUpdate(video(), changes).body.snippet.tags;
   assert.deepEqual(tags({ add_tags: ["GTA 6", "PS5"], remove_tags: ["live stream"] }), ["ps5", "GTA 6"]);
