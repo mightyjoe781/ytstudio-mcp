@@ -1,7 +1,7 @@
 # ytstudio-mcp
 
 A small MCP server for managing YouTube videos and streams from Claude. It fixes titles, descriptions, tags,
-thumbnails and playlists, and schedules OBS streams with the right details from the start.
+thumbnails and playlists, uploads videos and Shorts, and schedules OBS streams with the right details from the start.
 
 ## Features
 
@@ -10,7 +10,9 @@ thumbnails and playlists, and schedules OBS streams with the right details from 
 | `list_videos` | Live and upcoming streams, then recent uploads |
 | `check_videos` | Finds recent videos with a generic title, missing tags, no playlist and similar problems |
 | `get_video` | Current details of one video |
-| `update_video` | Title, description, tags (replace, add or remove) and category |
+| `update_video` | Title, description, tags (replace, add or remove), category, privacy and publish time |
+| `upload_video` | Upload an MP4, MOV or WebM file with its details, thumbnail and playlist set |
+| `upload_status` | Progress or result of an upload that is still running |
 | `set_thumbnail` | Upload a PNG or JPEG from a file or the clipboard |
 | `find_images` | The newest images in Downloads and on the Desktop |
 | `description_footer` | Save links and hashtags to add to the end of descriptions |
@@ -25,6 +27,7 @@ Things you can ask Claude:
 
 - "Check my last 10 streams and fix what's wrong"
 - "Change the title of my last stream to ... and add these tags"
+- "Upload ~/Downloads/shorts/owl.mp4 as a private Short and publish it tomorrow at 6pm"
 - "Schedule a GTA 6 stream for tomorrow at 7pm with this thumbnail"
 
 ## Good to know
@@ -39,6 +42,14 @@ Things you can ask Claude:
   its description is edited.
 - **Scheduled streams:** the stream goes live when OBS starts sending with the connected stream key. It ends about a
   minute after OBS stops, including after a long connection drop.
+- **Uploads:** they continue in the background if they take longer than about 45 seconds, and resume after a dropped
+  connection. Keep Claude open until they finish. If the result is unclear, look at your videos before trying again, so you
+  do not get two copies.
+- **Upload limit:** YouTube allows 100 uploads a day. They do not count towards the 10,000 units for everything else.
+- **Shorts:** YouTube turns a vertical video of up to 3 minutes into a Short. It only accepts a custom thumbnail after
+  processing it, and the API cannot set "Related video", so pick the stream at the `studio_url`.
+- **Publishing later:** `publish_at` only works on a private video that was never public.
+- **Altered content:** YouTube saves the answer but does not return it, so `get_video` usually shows `null`.
 - **Game title:** the YouTube API cannot set it. The tools return a `studio_url` so you can pick the game there.
 
 ## Setup
@@ -130,6 +141,8 @@ Custom thumbnails need a phone-verified channel: <https://www.youtube.com/verify
   <https://myaccount.google.com/permissions>.
 - Keep Claude's permission prompts on for the tools that change things. Read-only tools are safe to always allow.
 - Check which image Claude is about to use before approving `set_thumbnail`, especially from the clipboard.
+- Only approve `upload_video` for a file you chose, and check its path and privacy first. A public upload is visible right
+  away. Files are only sent to Google, and only if they really are videos.
 - The server only talks to Google, and stream keys are never read or shown.
 
 ## Development
