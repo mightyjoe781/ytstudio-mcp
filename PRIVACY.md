@@ -3,7 +3,7 @@
 _Last updated: 29 December 2026_
 
 ytstudio-mcp is an open source tool that runs on your own computer. It lets an AI assistant such as Claude manage your
-YouTube channel when you ask it to. The developer runs no server and receives none of your data.
+YouTube channels when you ask it to. The developer runs no server and receives none of your data.
 
 ## What it accesses
 
@@ -19,8 +19,9 @@ To upload a video, it reads the video file you name and sends it to YouTube. It 
 
 These stay on your computer, in `~/.config/ytstudio-mcp`:
 
-- your Google login token and OAuth client details
-- the description footer you save, if any
+- your Google login token and OAuth client details, for each channel you log in to
+- the name, handle and id of those channels
+- the description footers you save, if any
 
 It has no analytics, tracking or advertising.
 

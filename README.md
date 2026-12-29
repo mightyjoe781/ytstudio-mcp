@@ -7,6 +7,7 @@ thumbnails and playlists, uploads videos and Shorts, and schedules OBS streams w
 
 | Tool | What it does |
 |---|---|
+| `list_channels` | The channels that are logged in |
 | `list_videos` | Live and upcoming streams, then recent uploads |
 | `check_videos` | Finds recent videos with a generic title, missing tags, no playlist and similar problems |
 | `get_video` | Current details of one video |
@@ -21,13 +22,14 @@ thumbnails and playlists, uploads videos and Shorts, and schedules OBS streams w
 | `add_to_playlist` | Add one or more videos, skipping duplicates |
 | `remove_from_playlist` | Take videos out of a playlist |
 | `schedule_stream` | Schedule a stream for OBS with title, tags, thumbnail and playlist set |
-| `youtube_login` | Log in again or switch channel from the chat |
+| `youtube_login` | Log in, or add another channel, from the chat |
 
 Things you can ask Claude:
 
 - "Check my last 10 streams and fix what's wrong"
 - "Change the title of my last stream to ... and add these tags"
 - "Upload ~/Downloads/shorts/owl.mp4 as a private Short and publish it tomorrow at 6pm"
+- "Upload this Short to my second channel"
 - "Schedule a GTA 6 stream for tomorrow at 7pm with this thumbnail"
 
 ## Good to know
@@ -38,14 +40,18 @@ Things you can ask Claude:
 - **Thumbnails from chat:** Claude cannot pass on an image attached to the chat. On macOS, copy the image and ask Claude
   to use the clipboard. Otherwise save it to Downloads and ask for the latest image there.
 - **Logging in again:** ask Claude to "log in to YouTube". The Google JSON file is only needed the first time.
-- **Footer:** added to every new description. After you change it, a video's old footer is replaced the next time
-  its description is edited.
+- **Several channels:** ask Claude to "log in to YouTube" again and pick the other channel, which can be on another Google
+  account. Then say which channel you mean. With more than one logged in, every tool needs the channel and refuses to
+  guess, and every answer says which one it used.
+- **Footer:** each channel has its own, added to every new description. After you change it, a video's old footer is
+  replaced the next time its description is edited.
 - **Scheduled streams:** the stream goes live when OBS starts sending with the connected stream key. It ends about a
   minute after OBS stops, including after a long connection drop.
 - **Uploads:** they continue in the background if they take longer than about 45 seconds, and resume after a dropped
   connection. Keep Claude open until they finish. If the result is unclear, look at your videos before trying again, so you
   do not get two copies.
-- **Upload limit:** YouTube allows 100 uploads a day. They do not count towards the 10,000 units for everything else.
+- **Upload limit:** YouTube allows 100 uploads a day, shared by all your channels, like the 10,000 units. Uploads do not
+  count towards those units.
 - **Shorts:** YouTube turns a vertical video of up to 3 minutes into a Short. It only accepts a custom thumbnail after
   processing it, and the API cannot set "Related video", so pick the stream at the `studio_url`.
 - **Publishing later:** `publish_at` only works on a private video that was never public.
@@ -97,7 +103,8 @@ npm run login -- ~/Downloads/client_secret_XXXX.json
    **Go to ytstudio-mcp (unsafe)**.
 3. Allow the YouTube permission. The terminal then shows `Logged in to "<your channel>"`.
 
-The login is saved to `~/.config/ytstudio-mcp/token.json`, readable only by you. You can delete the downloaded JSON
+The login is saved to `~/.config/ytstudio-mcp/token.json`, readable only by you. Channels you add later are saved in
+`~/.config/ytstudio-mcp/channels/`, one folder each. To remove a channel from this computer, delete its `token.json`. You can delete the downloaded JSON
 afterwards. If you logged in while the app was still in "Testing", publish it and log in once more.
 
 ### 3. Add it to Claude
@@ -136,7 +143,7 @@ Custom thumbnails need a phone-verified channel: <https://www.youtube.com/verify
 
 ## Security
 
-- `~/.config/ytstudio-mcp/token.json` gives control of your YouTube channel, more than these tools use, because Google
+- Each `token.json` in `~/.config/ytstudio-mcp` gives control of a YouTube channel, more than these tools use, because Google
   has no narrower permission for editing videos. Never share or commit it. To cut off access, remove the app at
   <https://myaccount.google.com/permissions>.
 - Keep Claude's permission prompts on for the tools that change things. Read-only tools are safe to always allow.
