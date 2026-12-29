@@ -74,7 +74,7 @@ test("a finished login is saved and shown in the browser", async () => {
   const fakeFetch = globalThis.fetch;
   globalThis.fetch = (async (input: string, init: RequestInit = {}) =>
     input.includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600, refresh_token: "new" }) : fakeFetch(input, init)) as typeof fetch;
-  fake.respond = () => ({ body: { items: [{ snippet: { title: "My channel" } }] } });
+  fake.respond = () => ({ body: { items: [{ id: "UCmine", snippet: { title: "My channel" } }] } });
   const { url, done } = await startLogin(LOGIN);
   assert.match(await (await callback(url, { code: "c" })).text(), /Logged in to "My channel"/);
   assert.equal(await done, "My channel");

@@ -40,7 +40,11 @@ beforeEach(() => {
   fake.respond = () => ({ body: {} });
   globalThis.fetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
-    if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "t", expires_in: 3600 });
+    if (url.hostname === "oauth2.googleapis.com") {
+      const login = (init.body as URLSearchParams).get("refresh_token");
+      if (login === "expired") return Response.json({ error: "invalid_grant" }, { status: 400 });
+      return Response.json({ access_token: `token-${login}`, expires_in: 3600 });
+    }
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     const path = url.pathname.replace("/youtube/v3/", "/");
     const call = { method: init.method ?? "GET", path, query: url.searchParams, body, headers: new Headers(init.headers) };
